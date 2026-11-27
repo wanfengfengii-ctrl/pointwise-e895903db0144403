@@ -1,0 +1,18 @@
+{
+  "open": {"heat_id": "R", "runners": ["A", "B", "C", "D", "E"], "start_ms": 1000},
+  "punches": [
+    {"heat_id": "R", "runner": "A", "event_id": "R-A", "finish_ms": 2400},
+    {"heat_id": "R", "runner": "B", "event_id": "R-B", "finish_ms": 2400},
+    {"heat_id": "R", "runner": "C", "event_id": "R-C", "finish_ms": 2601},
+    {"heat_id": "R", "runner": "D", "event_id": "R-D", "finish_ms": 2999}
+  ],
+  "rulings": [{"elapsed_ms": 1400, "photo_id": "P01", "order": ["B", "A"]}],
+  "first_awards": [
+    {"request_id": "day-B", "place": 1, "runner": "B"},
+    {"request_id": "day-C", "place": 3, "runner": "C"}
+  ],
+  "remaining_awards": [
+    {"request_id": "day-A", "place": 2, "runner": "A"},
+    {"request_id": "day-D", "place": 4, "runner": "D"}
+  ]
+}
