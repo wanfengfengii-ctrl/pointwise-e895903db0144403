@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from local_http import (BusinessError, PeerUnavailable, identifier, integer, local_url,
                         optional_identifier, post_json, require_fields)
@@ -16,6 +16,20 @@ class ActualReceipt:
     finish_ms: int
     elapsed_ms: int
     photo_id: str | None
+    replaces_receipt_id: str | None = None
+
+    def to_wire(self):
+        wire = asdict(self)
+        if self.replaces_receipt_id is None:
+            wire.pop('replaces_receipt_id')
+        return wire
+
+
+@dataclass(frozen=True)
+class FrozenActuals:
+    result_id: str
+    receipts: tuple[ActualReceipt, ...]
+    missing_places: tuple[int, ...]
 
 
 class ActualsUnavailable(Exception):
@@ -24,13 +38,15 @@ class ActualsUnavailable(Exception):
 
 def _decode_receipt(raw):
     identities = ('receipt_id', 'request_id', 'result_id', 'heat_id', 'runner', 'event_id')
-    require_fields(raw, (*identities, 'place', 'finish_ms', 'elapsed_ms', 'photo_id'))
+    require_fields(raw, (*identities, 'place', 'finish_ms', 'elapsed_ms', 'photo_id'),
+                   ('replaces_receipt_id',))
     for field in identities:
         identifier(raw[field], field)
     integer(raw['place'], 'place', minimum=1)
     integer(raw['finish_ms'], 'finish_ms')
     integer(raw['elapsed_ms'], 'elapsed_ms', minimum=0)
     optional_identifier(raw['photo_id'], 'photo_id')
+    optional_identifier(raw.get('replaces_receipt_id'), 'replaces_receipt_id')
     return ActualReceipt(**raw)
 
 
@@ -49,3 +65,19 @@ class ActualsClient:
             return tuple(_decode_receipt(raw) for raw in payload['receipts'])
         except (PeerUnavailable, BusinessError) as exc:
             raise ActualsUnavailable('Could not verify actual receipts') from exc
+
+    def finalize(self, result_id, places):
+        request = {'result_id': result_id, 'places': list(places)}
+        try:
+            status, payload = post_json(self.peer_url, '/finalize', request)
+            if status != 200:
+                raise ActualsUnavailable(f'Finalize endpoint returned HTTP {status}')
+            require_fields(payload, ('result_id', 'receipts', 'missing_places'))
+            if payload['result_id'] != result_id or not isinstance(payload['receipts'], list) \
+                    or not isinstance(payload['missing_places'], list):
+                raise ActualsUnavailable('Unverifiable finalize response')
+            receipts = tuple(_decode_receipt(raw) for raw in payload['receipts'])
+            missing = tuple(integer(place, 'place', minimum=1) for place in payload['missing_places'])
+            return FrozenActuals(result_id, receipts, missing)
+        except (PeerUnavailable, BusinessError) as exc:
+            raise ActualsUnavailable('Could not finalise actual receipts') from exc

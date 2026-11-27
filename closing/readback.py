@@ -1,5 +1,4 @@
 import json
-from dataclasses import asdict
 
 from closing.report import ClosingReport
 from local_http import BusinessError, identifier
@@ -22,7 +21,7 @@ def find_report(db, heat_id):
 
 def store_report(db, report: ClosingReport):
     db.execute('INSERT INTO closing_reports (heat_id, result_id, snapshot) VALUES (?, ?, ?)',
-               (report.heat_id, report.result_id, json.dumps(asdict(report))))
+               (report.heat_id, report.result_id, json.dumps(report.to_wire())))
 
 
 def read_report(db, heat_id):

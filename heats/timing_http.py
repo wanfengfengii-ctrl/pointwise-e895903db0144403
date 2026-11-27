@@ -19,6 +19,19 @@ def _open(db, heat_id, runners, start_ms):
     return open_heat(db, heat_id, runners, start_ms).to_wire()
 
 
+_UNSET = object()
+
+
+def _publish(db, heat_id, rulings=_UNSET, replaceable=False):
+    if rulings is _UNSET:
+        return publish_result(db, heat_id, replaceable=replaceable).to_wire()
+    return publish_result(db, heat_id, rulings, replaceable=replaceable).to_wire()
+
+
+def _result(db, result_id):
+    return read_result(db, result_id).to_wire()
+
+
 def _provisional(db, heat_id, close=False):
     if type(close) is not bool:
         raise BusinessError(400, 'invalid_boolean', field='close')
@@ -38,8 +51,8 @@ def serve_timing(db_path, port, peer_url):
         '/open': operation(_open, ('heat_id', 'runners', 'start_ms')),
         '/punch': operation(record_punch, ('heat_id', 'runner', 'event_id', 'finish_ms')),
         '/provisional': operation(_provisional, ('heat_id',), ('close',)),
-        '/publish': operation(publish_result, ('heat_id',), ('rulings',)),
-        '/result': operation(read_result, ('result_id',)),
+        '/publish': operation(_publish, ('heat_id',), ('rulings', 'replaceable')),
+        '/result': operation(_result, ('result_id',)),
         '/seal': operation(partial(seal_heat, actuals_client=actuals), ('heat_id', 'result_id')),
         '/report': operation(read_report, ('heat_id',)),
     })

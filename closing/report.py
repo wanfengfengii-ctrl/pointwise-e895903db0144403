@@ -12,6 +12,14 @@ class ClosingReport:
     result: OfficialResult
     receipts: tuple[ActualReceipt, ...]
 
+    def to_wire(self):
+        return {
+            'heat_id': self.heat_id,
+            'result_id': self.result_id,
+            'result': self.result.to_wire(),
+            'receipts': [receipt.to_wire() for receipt in self.receipts],
+        }
+
 
 def build_report(result: OfficialResult, reconciled: Reconciliation):
     if reconciled.missing_places:

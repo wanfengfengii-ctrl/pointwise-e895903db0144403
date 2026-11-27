@@ -14,13 +14,15 @@ def seal_heat(db, heat_id, result_id, *, actuals_client):
     existing = find_report(db, heat_id)
     if existing is not None:
         return existing
+    places = tuple(row.place for row in result.rows)
     try:
-        actuals = actuals_client.fetch_actuals(result_id)
-        reconciled = reconcile_actuals(result, actuals)
+        frozen = actuals_client.finalize(result.result_id, places)
+        reconciled = reconcile_actuals(result, frozen.receipts)
+        missing = tuple(sorted(set(frozen.missing_places) | set(reconciled.missing_places)))
     except ActualsUnavailable as exc:
         raise BusinessError(503, 'actuals_pending') from exc
-    if reconciled.missing_places:
-        raise BusinessError(409, 'missing_awards', missing_places=reconciled.missing_places)
+    if missing:
+        raise BusinessError(409, 'missing_awards', missing_places=list(missing))
 
     with db:
         db.execute('BEGIN IMMEDIATE')

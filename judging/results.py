@@ -10,6 +10,17 @@ class OfficialResult:
     result_id: str
     heat_id: str
     rows: tuple[OfficialRow, ...]
+    replaceable: bool = False
+
+    def to_wire(self):
+        wire = {
+            'result_id': self.result_id,
+            'heat_id': self.heat_id,
+            'rows': [asdict(row) for row in self.rows],
+        }
+        if self.replaceable:
+            wire['replaceable'] = True
+        return wire
 
 
 def initialize_result_schema(db):
@@ -17,16 +28,22 @@ def initialize_result_schema(db):
         CREATE TABLE IF NOT EXISTS official_results (
             result_id TEXT PRIMARY KEY NOT NULL,
             heat_id TEXT NOT NULL UNIQUE REFERENCES heats(heat_id),
-            rows_json TEXT NOT NULL
+            rows_json TEXT NOT NULL,
+            replaceable INTEGER NOT NULL DEFAULT 0
         )
     ''')
+    columns = {row['name'] for row in db.execute('PRAGMA table_info(official_results)')}
+    if 'replaceable' not in columns:
+        db.execute('ALTER TABLE official_results ADD COLUMN replaceable INTEGER NOT NULL DEFAULT 0')
 
 
 def _decode(record):
     if record is None:
         return None
     rows = tuple(OfficialRow(**item) for item in json.loads(record['rows_json']))
-    return OfficialResult(record['result_id'], record['heat_id'], rows)
+    keys = record.keys()
+    replaceable = bool(record['replaceable']) if 'replaceable' in keys else False
+    return OfficialResult(record['result_id'], record['heat_id'], rows, replaceable)
 
 
 def find_result(db, result_id):
@@ -46,5 +63,5 @@ def read_result(db, result_id):
 
 def insert_result(db, result):
     rows_json = json.dumps([asdict(row) for row in result.rows])
-    db.execute('INSERT INTO official_results (result_id, heat_id, rows_json) VALUES (?, ?, ?)',
-               (result.result_id, result.heat_id, rows_json))
+    db.execute('INSERT INTO official_results (result_id, heat_id, rows_json, replaceable) VALUES (?, ?, ?, ?)',
+               (result.result_id, result.heat_id, rows_json, 1 if result.replaceable else 0))

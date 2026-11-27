@@ -10,6 +10,13 @@
 python3 -B check_project.py
 ```
 
+错印换证的两种先后与失答续办由下面两条入口演示和核验，细节见 `REPLACEMENT.md`。
+
+```sh
+python3 -B verify_project.py
+python3 -B replacement_demo.py
+```
+
 复演整日样例。演示启动两个真实环回 HTTP 服务并使用两份临时 SQLite 库。业务断言失败时返回非零。
 
 ```sh
@@ -45,6 +52,8 @@ python3 -B sample_day.py --timing http://127.0.0.1:8151
 | 颁发 | `/actuals` | `result_id` | `result_id`, `receipts`，按名次升序 |
 | 计时 | `/seal` | `heat_id`, `result_id` | `heat_id`, `result_id`, `result`, `receipts` |
 | 计时 | `/report` | `heat_id` | 冻结交班件 |
+| 颁发 | `/replace` | `request_id`, `original_request_id` | 实发换证单 |
+| 颁发 | `/finalize` | `result_id`, `places` | `result_id`, `receipts`, `missing_places` |
 
 `/open` 同参返回原记录，换序、换跑号或改起跑返回 `heat_conflict`。`/punch` 优先复领已入账事件，原号异参返回 `event_conflict`，同跑号新事件返回 `runner_already_finished`。首次冲线须属于本轮冻结名册，且不早于起跑。关闭采集后仍可复领，新增冲线返回 `capture_closed`。
 

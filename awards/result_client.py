@@ -1,3 +1,6 @@
+import json
+from dataclasses import dataclass
+
 from local_http import (BusinessError, PeerUnavailable, identifier, integer, local_url,
                         optional_identifier, post_json, require_fields)
 
@@ -7,11 +10,13 @@ class ResultUnavailable(Exception):
 
 
 def _validate_result(payload, result_id):
-    require_fields(payload, ('result_id', 'heat_id', 'rows'))
+    require_fields(payload, ('result_id', 'heat_id', 'rows'), ('replaceable',))
     identifier(payload['heat_id'], 'heat_id')
     rows = payload['rows']
     if payload['result_id'] != result_id or not isinstance(rows, list) or not rows:
         raise ResultUnavailable('Unexpected result identity or rows')
+    if 'replaceable' in payload and type(payload['replaceable']) is not bool:
+        raise ResultUnavailable('Invalid replacement flag')
     runners = set()
     events = set()
     for place, row in enumerate(rows, 1):
@@ -44,3 +49,4 @@ class ResultClient:
             return _validate_result(payload, result_id)
         except (PeerUnavailable, BusinessError) as exc:
             raise ResultUnavailable('Could not verify the official result') from exc
+
